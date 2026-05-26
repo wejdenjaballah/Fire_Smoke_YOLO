@@ -1,0 +1,2722 @@
+<template>
+  <div ref="dashboardRoot" class="control-shell compact-dashboard"
+    :class="[{ fullscreen: dashboardFullscreenActive }, activeTheme === 'light' ? 'theme-light' : 'theme-dark']"
+    :data-theme="activeTheme" :style="themeVars">
+    <audio ref="alertAudio" preload="auto" :src="audioUrl"></audio>
+
+    <section class="utility-bar">
+      <div class="utility-left">
+        <div class="brand-lockup">
+          <img
+            v-if="payload.logoUrl && !logoError"
+            class="brand-logo"
+            :src="payload.logoUrl"
+            alt="Logo ELFOULADH"
+            @error="logoError = true"
+          />
+          <span v-else class="brand-mark">EF</span>
+        </div>
+
+        <div class="utility-meta">
+          <div class="utility-chip">
+            <span class="chip-label">Site</span>
+            <strong>{{ payload.companyName || 'ELFOULADH' }}</strong>
+          </div>
+          <div class="utility-chip" :class="{ idle: resetDisabled }">
+            <span class="chip-label">Alertes</span>
+            <strong>{{ displayAlertCount }}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="toolbar-actions">
+        <button
+          type="button"
+          class="action-btn icon-only"
+          title="Paramètres"
+          aria-label="Paramètres"
+          @click="openSettingsDialog"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M10.2 2h3.6l.7 2.6a7.9 7.9 0 0 1 1.9.8l2.4-1.2 2.5 2.5-1.2 2.4c.3.6.6 1.2.8 1.9L22 10.2v3.6l-2.6.7a7.9 7.9 0 0 1-.8 1.9l1.2 2.4-2.5 2.5-2.4-1.2a7.9 7.9 0 0 1-1.9.8L13.8 22h-3.6l-.7-2.6a7.9 7.9 0 0 1-1.9-.8l-2.4 1.2-2.5-2.5 1.2-2.4a7.9 7.9 0 0 1-.8-1.9L2 13.8v-3.6l2.6-.7a7.9 7.9 0 0 1 .8-1.9L4.2 5.2l2.5-2.5 2.4 1.2a7.9 7.9 0 0 1 1.9-.8L10.2 2Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>
+            <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.6"/>
+          </svg>
+        </button>
+
+        <div class="theme-toggle" role="group" aria-label="Choix du thème">
+          <button
+            type="button"
+            class="theme-toggle-btn"
+            :class="{ active: activeTheme === 'light' }"
+            title="Mode clair"
+            aria-label="Mode clair"
+            :aria-pressed="activeTheme === 'light' ? 'true' : 'false'"
+            @click="setThemeMode('light')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" fill="none" stroke="currentColor" stroke-width="1.8"/>
+              <path d="M12 2v2.2M12 19.8V22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M2 12h2.2M19.8 12H22M4.9 19.1l1.6-1.6M17.5 6.5l1.6-1.6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+            <span>Clair</span>
+          </button>
+          <button
+            type="button"
+            class="theme-toggle-btn"
+            :class="{ active: activeTheme === 'dark' }"
+            title="Mode sombre"
+            aria-label="Mode sombre"
+            :aria-pressed="activeTheme === 'dark' ? 'true' : 'false'"
+            @click="setThemeMode('dark')"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20 15.8A8.5 8.5 0 1 1 11.2 4 7 7 0 0 0 20 15.8Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+            </svg>
+            <span>Sombre</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          class="action-btn icon-only"
+          :class="{ active: dashboardFullscreenActive }"
+          :title="dashboardFullscreenActive ? 'Quitter le plein écran' : 'Plein écran'"
+          :aria-label="dashboardFullscreenActive ? 'Quitter le plein écran' : 'Plein écran'"
+          :aria-pressed="dashboardFullscreenActive ? 'true' : 'false'"
+          @click="toggleDashboardFullscreen"
+        >
+          <svg v-if="!dashboardFullscreenActive" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M8 3H4a1 1 0 0 0-1 1v4M16 3h4a1 1 0 0 1 1 1v4M8 21H4a1 1 0 0 1-1-1v-4M16 21h4a1 1 0 0 0 1-1v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          <svg v-else viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M9 4H5v4M15 4h4v4M9 20H5v-4M15 20h4v-4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M9 9 5 5M15 9l4-4M9 15l-4 4M15 15l4 4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button
+          type="button"
+          class="action-btn icon-only"
+          title="Réessayer le flux"
+          aria-label="Réessayer le flux"
+          @click="retryStream"
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 11a8 8 0 1 0 2 5.3" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+
+        <button
+          class="action-btn secondary"
+          :disabled="resetDisabled"
+          :title="resetDisabled ? 'Aucun historique à réinitialiser' : 'Réinitialiser l’historique'"
+          :aria-label="resetDisabled ? 'Aucun historique à réinitialiser' : 'Réinitialiser l’historique'"
+          @click="resetHistory"
+        >
+          <span>Réinitialiser</span>
+        </button>
+      </div>
+    </section>
+
+    <section class="main-layout capture-layout">
+      <article class="surface-card video-card">
+        <div class="section-header">
+          <div>
+            <p class="eyebrow">Flux principal</p>
+            <h2>Caméra annotée</h2>
+            <p class="helper-text">{{ payload.cameraLabel || 'Zone de surveillance · Caméra 01' }}</p>
+          </div>
+
+          <div class="video-header-actions">
+            <div class="status-badge" :class="streamState.kind">
+              <span class="status-symbol">{{ streamState.icon }}</span>
+              <span>{{ streamState.label }}</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="video-shell">
+          <div class="video-inner-frame">
+            <img
+              v-if="streamUrl"
+              :src="streamRenderUrl"
+              :key="streamRefreshKey"
+              alt="Flux vidéo annoté"
+              class="video-stream"
+              :class="{ ready: streamLoaded && !streamError, hidden: !streamLoaded || streamError }"
+              @load="handleStreamLoad"
+              @error="handleStreamError"
+            />
+
+            <div v-show="!streamLoaded && !streamError" class="empty-state loading-state">
+              <div class="empty-state-icon loading-spinner"></div>
+              <h3>Connexion au flux en cours</h3>
+              <p>Reconnexion automatique au flux caméra.</p>
+            </div>
+
+            <div v-show="streamError" class="empty-state offline-state">
+              <div class="empty-state-icon camera-off-icon">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    d="M4 6h11a2 2 0 0 1 2 2v1.5l3-2v9l-3-2V16a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Zm1 2v8h10V8H5Zm-2.7-4.3 18 18-1.4 1.4-18-18 1.4-1.4Z"
+                    fill="currentColor" />
+                </svg>
+              </div>
+              <h3>Flux caméra indisponible</h3>
+              <p>Connexion au flux impossible pour le moment.</p>
+              <p class="empty-state-help">Vérifiez l’URL du streaming ou réessayez.</p>
+
+              <div class="detail-row">
+                <span><b>Source</b>{{ payload.source || 'Python YOLO' }}</span>
+                <span><b>URL</b>{{ streamUrl || 'Non définie' }}</span>
+                <span><b>Dernier essai</b>{{ lastRetryText }}</span>
+              </div>
+
+              <div class="empty-state-actions">
+                <button class="action-btn primary" @click="retryStream">Réessayer</button>
+                <button class="action-btn ghost" @click="openStreamSettings">Paramètres du flux</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="video-footer">
+          <div class="meta-block">
+            <span class="meta-label">Source</span>
+            <span class="meta-value">{{ payload.source || 'Python YOLO' }}</span>
+          </div>
+          <div class="meta-block meta-wide">
+            <span class="meta-label">URL du flux</span>
+            <span class="meta-value meta-url">{{ streamUrl || 'Non définie' }}</span>
+          </div>
+        </div>
+      </article>
+
+      <aside class="sidebar-stack">
+        <section class="surface-card stat-card summary-card" :class="statusMeta.kind">
+          <div class="section-header compact-header">
+            <div>
+              <p class="eyebrow">État actuel</p>
+              <h2>{{ statusMeta.title }}</h2>
+            </div>
+            <div class="status-badge compact" :class="statusMeta.kind">
+              <span class="status-symbol">{{ statusMeta.icon }}</span>
+              <span>{{ statusMeta.label }}</span>
+            </div>
+          </div>
+          <p class="summary-copy">{{ statusMeta.supporting }}</p>
+        </section>
+
+        <section class="surface-card stat-card severity-card" :class="severityMeta.kind">
+          <p class="eyebrow">Niveau de risque</p>
+          <div class="severity-row">
+            <div class="severity-icon">{{ severityMeta.icon }}</div>
+            <div>
+              <strong class="severity-value">{{ severityMeta.label }}</strong>
+              <p class="severity-copy">{{ severityMeta.copy }}</p>
+            </div>
+          </div>
+        </section>
+
+        <div class="date-row">
+          <section class="surface-card stat-card compact-stat-card">
+            <p class="eyebrow">Date</p>
+            <strong class="compact-value">{{ payload.lastDate || '-' }}</strong>
+          </section>
+          <section class="surface-card stat-card compact-stat-card">
+            <p class="eyebrow">Heure</p>
+            <strong class="compact-value">{{ payload.lastTime || '-' }}</strong>
+          </section>
+        </div>
+
+        <section class="surface-card stat-card detection-card">
+          <div class="section-header compact-header">
+            <div>
+              <p class="eyebrow">Détections</p>
+              <h3>Classes observées</h3>
+            </div>
+            <span class="table-count">{{ labels.length }} classe(s)</span>
+          </div>
+
+          <div class="alert-chip-row">
+            <span v-if="!labels.length" class="alert-chip empty">Aucune classe active</span>
+            <span v-for="label in labels" :key="label" class="alert-chip" :class="chipVariant(label)">
+              {{ label }}
+            </span>
+          </div>
+        </section>
+
+        <section class="surface-card stat-card capture-card">
+          <div class="section-header compact-header">
+            <div>
+              <p class="eyebrow">Synchronisation</p>
+              <h3>Dernière capture</h3>
+            </div>
+            <a v-if="displayHasSnapshot && rawSnapshotUrl" :href="rawSnapshotUrl" target="_blank"
+              class="inline-link">ouvrir</a>
+          </div>
+
+          <div v-if="displayHasSnapshot && rawSnapshotUrl" class="capture-body">
+            <img :src="displaySnapshotUrl" :key="snapshotRenderKey" alt="Capture d'alerte" class="capture-thumb" />
+            <div class="capture-copy">
+              <strong>Capture synchronisée</strong>
+              <p>Image enregistrée lors de la dernière détection utile.</p>
+            </div>
+          </div>
+
+          <div v-else class="empty-state inline-empty-state">
+            <div class="empty-state-icon archive-icon">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M4 4h16v4H4V4Zm1 6h14v10H5V10Zm3 3v2h8v-2H8Z" fill="currentColor" />
+              </svg>
+            </div>
+            <div>
+              <strong>Aucune capture disponible</strong>
+              <p>Aucune image synchronisée n’a encore été enregistrée.</p>
+            </div>
+          </div>
+        </section>
+      </aside>
+    </section>
+
+    <section class="surface-card history-card">
+      <div class="table-toolbar">
+        <div>
+          <p class="eyebrow">Journal des événements</p>
+          <h2>Historique des alertes</h2>
+        </div>
+        <div class="toolbar-side">
+          <span class="table-count">{{ history.length }} entrée(s)</span>
+        </div>
+      </div>
+
+      <div v-if="history.length" class="table-shell">
+        <table class="history-table">
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Heure</th>
+              <th>Statut</th>
+              <th>Classes</th>
+              <th>Message</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(item, index) in history" :key="index">
+              <td>{{ item.date || '-' }}</td>
+              <td>{{ item.time || '-' }}</td>
+              <td>
+                <span class="table-status-pill" :class="historyStatusClass(item)">
+                  <span class="status-symbol">{{ historyStatusIcon(item) }}</span>
+                <span>{{ item.niveau || '-' }}</span>
+                </span>
+              </td>
+              <td>
+                <div class="table-chip-row">
+                  <span v-for="tag in historyLabels(item)" :key="`${index}-${tag}`" class="table-alert-chip" :class="chipVariant(tag)">
+                    {{ tag }}
+                  </span>
+                </div>
+              </td>
+              <td>{{ item.message || '-' }}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div v-else class="table-empty-state">
+        <div class="empty-state-icon table-empty-icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Zm0 4v10h14V8H5Zm2 2h4v2H7v-2Zm0 4h7v2H7v-2Z"
+              fill="currentColor" />
+          </svg>
+        </div>
+        <div>
+          <strong>Aucune alerte enregistrée</strong>
+          <p>Aucune alerte enregistrée pour le moment.</p>
+        </div>
+      </div>
+    </section>
+
+    <div v-if="settingsOpen" class="settings-backdrop" @click.self="closeSettingsDialog">
+      <section class="settings-modal surface-card" role="dialog" aria-modal="true"
+        aria-label="Paramètres du tableau de bord">
+        <div class="settings-header-row">
+          <div>
+            <p class="eyebrow">Configuration</p>
+            <h3>Paramètres du flux</h3>
+          </div>
+          <button type="button" class="action-btn icon-only" aria-label="Fermer" @click="closeSettingsDialog">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M6 6l12 12M18 6 6 18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+            </svg>
+          </button>
+        </div>
+
+        <div v-if="!settingsUnlocked" class="settings-lock-panel">
+          <p class="helper-text">Entrez le code PIN pour modifier les paramètres réseau et visuels.</p>
+          <label class="settings-field">
+            <span class="chip-label">PIN</span>
+            <input v-model="settingsPin" class="settings-input" type="password" inputmode="numeric" placeholder="****" @keyup.enter="unlockSettings" />
+          </label>
+          <p v-if="settingsError" class="settings-error">{{ settingsError }}</p>
+          <div class="settings-actions">
+            <button type="button" class="action-btn primary" @click="unlockSettings">Valider</button>
+            <button type="button" class="action-btn secondary" @click="closeSettingsDialog">Annuler</button>
+          </div>
+        </div>
+
+        <form v-else class="settings-form" @submit.prevent="saveSettings">
+          <p class="helper-text">Laisser vide pour suivre les valeurs reçues du backend.</p>
+          <div class="settings-grid">
+            <label class="settings-field">
+              <span class="chip-label">URL du flux</span>
+              <input v-model="settingsDraft.streamUrl" class="settings-input" type="url" placeholder="http://192.168.1.22:81/stream" />
+            </label>
+            <label class="settings-field">
+              <span class="chip-label">URL capture</span>
+              <input v-model="settingsDraft.snapshotUrl" class="settings-input" type="url" placeholder="http://127.0.0.1:8081/snapshot.jpg" />
+            </label>
+            <label class="settings-field">
+              <span class="chip-label">Nom du site</span>
+              <input v-model="settingsDraft.companyName" class="settings-input" type="text" placeholder="ELFOULADH" />
+            </label>
+            <label class="settings-field">
+              <span class="chip-label">Libellé caméra</span>
+              <input v-model="settingsDraft.cameraLabel" class="settings-input" type="text" placeholder="Zone de surveillance · Caméra 01" />
+            </label>
+            <label class="settings-field">
+              <span class="chip-label">Source</span>
+              <input v-model="settingsDraft.source" class="settings-input" type="text" placeholder="Python YOLO" />
+            </label>
+            <label class="settings-field">
+              <span class="chip-label">Logo</span>
+              <div class="settings-upload-row">
+                <button type="button" class="action-btn secondary" @click="triggerSettingsFilePicker('logo')">Téléverser un logo</button>
+                <button type="button" class="action-btn ghost" :disabled="!settingsDraft.logoUrl" @click="clearSettingsAsset('logo')">Effacer</button>
+              </div>
+              <input ref="logoFileInput" class="settings-file-input" type="file" accept="image/*" @change="handleSettingsFileUpload($event, 'logo')" />
+              <input v-model="settingsDraft.logoUrl" class="settings-input" type="text" placeholder="/logo.png" />
+              <p class="settings-upload-note">{{ describeSettingsAsset('logo') }}</p>
+            </label>
+            <label class="settings-field settings-field-wide">
+              <span class="chip-label">Audio alerte</span>
+              <div class="settings-upload-row">
+                <button type="button" class="action-btn secondary" @click="triggerSettingsFilePicker('audio')">Téléverser un son</button>
+                <button type="button" class="action-btn ghost" :disabled="!settingsDraft.audioUrl" @click="clearSettingsAsset('audio')">Effacer</button>
+              </div>
+              <input ref="audioFileInput" class="settings-file-input" type="file" accept="audio/*" @change="handleSettingsFileUpload($event, 'audio')" />
+              <input v-model="settingsDraft.audioUrl" class="settings-input" type="text" placeholder="/alert.mp3" />
+              <p class="settings-upload-note">{{ describeSettingsAsset('audio') }}</p>
+            </label>
+          </div>
+          <p v-if="settingsError" class="settings-error">{{ settingsError }}</p>
+          <div class="settings-actions">
+            <button type="submit" class="action-btn primary">Enregistrer</button>
+            <button type="button" class="action-btn secondary" @click="resetUserSettings">Réinitialiser</button>
+            <button type="button" class="action-btn secondary" @click="closeSettingsDialog">Fermer</button>
+          </div>
+        </form>
+      </section>
+    </div>
+  </div>
+</template>
+
+<script>
+  export default {
+  data() {
+    return {
+      streamError: false,
+      streamLoaded: false,
+      logoError: false,
+      initialized: false,
+      previousAlertActive: false,
+      audioContext: null,
+      streamRefreshKey: 0,
+      lastRetryAt: null,
+      themeMode: 'system',
+      activeTheme: 'dark',
+      themeMediaQuery: null,
+      themeMediaHandler: null,
+      fullscreenHandler: null,
+      dashboardFullscreenActive: false,
+      settingsOpen: false,
+      settingsUnlocked: false,
+      settingsPin: '',
+      settingsError: '',
+      userSettings: {},
+      localHistory: null,
+      localAlertCount: null,
+      localSnapshotUrl: null,
+      localHasSnapshot: null,
+      snapshotRenderKey: 0,
+      previousSnapshotSignature: '',
+      settingsDraft: {
+        companyName: '',
+        cameraLabel: '',
+        source: '',
+        streamUrl: '',
+        snapshotUrl: '',
+        logoUrl: '/logo.png',
+        audioUrl: '/alert.mp3'
+      }
+    }
+  },
+
+  mounted() {
+    this.initializeUserSettings()
+    this.initializeTheme()
+    this.fullscreenHandler = () => {
+      this.syncDashboardFullscreenState()
+    }
+    document.addEventListener('fullscreenchange', this.fullscreenHandler)
+    document.addEventListener('webkitfullscreenchange', this.fullscreenHandler)
+    this.syncDashboardFullscreenState()
+  },
+
+  unmounted() {
+    if (this.fullscreenHandler) {
+      document.removeEventListener('fullscreenchange', this.fullscreenHandler)
+      document.removeEventListener('webkitfullscreenchange', this.fullscreenHandler)
+    }
+
+    if (this.themeMediaQuery && this.themeMediaHandler) {
+      if (typeof this.themeMediaQuery.removeEventListener === 'function') {
+        this.themeMediaQuery.removeEventListener('change', this.themeMediaHandler)
+      } else if (typeof this.themeMediaQuery.removeListener === 'function') {
+        this.themeMediaQuery.removeListener(this.themeMediaHandler)
+      }
+    }
+  },
+
+  computed: {
+    payload() {
+      const base = this.msg?.payload || {
+        title: 'Surveillance incendie et fumee',
+        subtitle: 'Surveillance active en temps réel',
+        companyName: 'ELFOULADH',
+        cameraLabel: 'Zone de surveillance · Caméra 01',
+        streamUrl: 'http://127.0.0.1:8081/stream',
+        logoUrl: '/logo.png',
+        audioUrl: '/alert.mp3',
+        snapshotUrl: '',
+        hasSnapshot: false,
+        source: 'Python YOLO',
+        message: 'Surveillance active',
+        alertState: 'AUCUNE ALERTE',
+        alertActive: false,
+        labels: [],
+        lastDate: '-',
+        lastTime: '-',
+        history: [],
+        alertCount: 0,
+        tone: 'safe',
+        timestamp: Date.now()
+      }
+
+      const overrides = this.userSettings || {}
+      const streamUrl = overrides.streamUrl || base.streamUrl || base.stream_url || 'http://127.0.0.1:8081/stream'
+      const snapshotUrl = base.snapshotUrl || base.snapshot_url || overrides.snapshotUrl || ''
+      const logoUrl = overrides.logoUrl || base.logoUrl || '/logo.png'
+      const audioUrl = overrides.audioUrl || base.audioUrl || '/alert.mp3'
+
+      return {
+        ...base,
+        companyName: overrides.companyName || base.companyName || 'ELFOULADH',
+        cameraLabel: overrides.cameraLabel || base.cameraLabel || 'Zone de surveillance · Caméra 01',
+        source: overrides.source || base.source || 'Python YOLO',
+        streamUrl,
+        snapshotUrl,
+        logoUrl,
+        audioUrl,
+        alertActive: typeof base.alertActive === 'boolean' ? base.alertActive : Boolean(base.alert),
+        lastDate: base.lastDate || base.date || '-',
+        lastTime: base.lastTime || base.time || '-',
+        hasSnapshot: Boolean(snapshotUrl) || Boolean(base.hasSnapshot)
+      }
+    },
+
+    themeVars() {
+      const themes = {
+        dark: {
+          '--bg': '#0B0F14',
+          '--bg-elevated': '#0F141D',
+          '--surface': '#111827',
+          '--surface-2': '#161D28',
+          '--surface-3': '#1B2430',
+          '--border': '#243041',
+          '--text': '#E5E7EB',
+          '--text-muted': '#94A3B8',
+          '--text-soft': '#64748B',
+          '--brand': '#E5484D',
+          '--success': '#22C55E',
+          '--warning': '#F59E0B',
+          '--danger': '#EF4444',
+          '--info': '#3B82F6',
+          '--offline': '#64748B',
+          '--success-bg': 'rgba(34, 197, 94, 0.12)',
+          '--warning-bg': 'rgba(245, 158, 11, 0.12)',
+          '--danger-bg': 'rgba(239, 68, 68, 0.12)',
+          '--info-bg': 'rgba(59, 130, 246, 0.12)',
+          '--offline-bg': 'rgba(100, 116, 139, 0.12)',
+          '--loading-bg': 'rgba(59, 130, 246, 0.10)',
+          '--success-border': 'rgba(34, 197, 94, 0.22)',
+          '--warning-border': 'rgba(245, 158, 11, 0.24)',
+          '--danger-border': 'rgba(239, 68, 68, 0.26)',
+          '--info-border': 'rgba(59, 130, 246, 0.24)',
+          '--offline-border': 'rgba(100, 116, 139, 0.24)',
+          '--loading-border': 'rgba(59, 130, 246, 0.20)',
+          '--info-track': 'rgba(59, 130, 246, 0.30)',
+          '--surface-grad-from': 'rgba(17, 24, 39, 0.98)',
+          '--surface-grad-to': 'rgba(22, 29, 40, 0.98)',
+          '--surface-alt-grad-from': 'rgba(22, 29, 40, 0.96)',
+          '--surface-alt-grad-to': 'rgba(17, 24, 39, 0.98)',
+          '--shell-bg': 'rgba(17, 24, 39, 0.82)',
+          '--ghost-bg': 'rgba(148, 163, 184, 0.06)',
+          '--table-head-bg': 'rgba(27, 36, 48, 0.95)',
+          '--table-row-hover': 'rgba(59, 130, 246, 0.05)',
+          '--table-shell-bg': 'rgba(11, 15, 20, 0.32)',
+          '--video-bg': '#0B1117',
+          '--video-bg-2': '#121A24',
+          '--video-frame-border': 'rgba(255, 255, 255, 0.06)',
+          '--focus-ring': 'rgba(59, 130, 246, 0.35)',
+          '--shadow-soft': '0 10px 28px rgba(0, 0, 0, 0.18)',
+          '--shadow-card': '0 18px 42px rgba(0, 0, 0, 0.22)'
+        },
+        light: {
+          '--bg': '#F3F6FB',
+          '--bg-elevated': '#EAF0F7',
+          '--surface': '#FFFFFF',
+          '--surface-2': '#F8FAFC',
+          '--surface-3': '#EEF2F7',
+          '--border': '#D7E0EA',
+          '--text': '#0F172A',
+          '--text-muted': '#475569',
+          '--text-soft': '#64748B',
+          '--brand': '#E5484D',
+          '--success': '#16A34A',
+          '--warning': '#D97706',
+          '--danger': '#DC2626',
+          '--info': '#2563EB',
+          '--offline': '#64748B',
+          '--success-bg': 'rgba(22, 163, 74, 0.12)',
+          '--warning-bg': 'rgba(217, 119, 6, 0.12)',
+          '--danger-bg': 'rgba(220, 38, 38, 0.12)',
+          '--info-bg': 'rgba(37, 99, 235, 0.12)',
+          '--offline-bg': 'rgba(100, 116, 139, 0.12)',
+          '--loading-bg': 'rgba(37, 99, 235, 0.08)',
+          '--success-border': 'rgba(22, 163, 74, 0.22)',
+          '--warning-border': 'rgba(217, 119, 6, 0.24)',
+          '--danger-border': 'rgba(220, 38, 38, 0.26)',
+          '--info-border': 'rgba(37, 99, 235, 0.24)',
+          '--offline-border': 'rgba(100, 116, 139, 0.24)',
+          '--loading-border': 'rgba(37, 99, 235, 0.20)',
+          '--info-track': 'rgba(37, 99, 235, 0.30)',
+          '--surface-grad-from': 'rgba(255, 255, 255, 0.98)',
+          '--surface-grad-to': 'rgba(248, 250, 252, 0.98)',
+          '--surface-alt-grad-from': 'rgba(248, 250, 252, 0.98)',
+          '--surface-alt-grad-to': 'rgba(238, 242, 247, 0.98)',
+          '--shell-bg': 'rgba(255, 255, 255, 0.84)',
+          '--ghost-bg': 'rgba(15, 23, 42, 0.04)',
+          '--table-head-bg': '#EEF2F7',
+          '--table-row-hover': 'rgba(37, 99, 235, 0.05)',
+          '--table-shell-bg': 'rgba(255, 255, 255, 0.78)',
+          '--video-bg': '#DDE6F1',
+          '--video-bg-2': '#F3F6FB',
+          '--video-frame-border': 'rgba(15, 23, 42, 0.10)',
+          '--focus-ring': 'rgba(37, 99, 235, 0.28)',
+          '--shadow-soft': '0 10px 24px rgba(15, 23, 42, 0.08)',
+          '--shadow-card': '0 18px 38px rgba(15, 23, 42, 0.10)'
+        }
+      }
+      return themes[this.activeTheme] || themes.dark
+    },
+
+    labels() {
+      return Array.isArray(this.payload.labels) ? this.payload.labels : []
+    },
+
+    history() {
+      return Array.isArray(this.localHistory) ? this.localHistory : (Array.isArray(this.payload.history) ? this.payload.history : [])
+    },
+
+    displayAlertCount() {
+      return Number.isFinite(this.localAlertCount) ? this.localAlertCount : (this.payload.alertCount ?? 0)
+    },
+
+    displaySnapshotBaseUrl() {
+      return this.localSnapshotUrl !== null ? this.localSnapshotUrl : (this.payload.snapshotUrl || '')
+    },
+
+    rawSnapshotUrl() {
+      return this.displaySnapshotBaseUrl || ''
+    },
+
+    displayHasSnapshot() {
+      if (typeof this.localHasSnapshot === 'boolean') return this.localHasSnapshot
+      return Boolean(this.payload.hasSnapshot) || Boolean(this.displaySnapshotBaseUrl)
+    },
+
+    displaySnapshotUrl() {
+      if (!this.rawSnapshotUrl) return ''
+      const version = this.payload.snapshotVersion ?? this.snapshotRenderKey
+      const separator = this.rawSnapshotUrl.includes('?') ? '&' : '?'
+      return `${this.rawSnapshotUrl}${separator}v=${encodeURIComponent(version)}`
+    },
+
+    streamUrl() {
+      return this.payload.streamUrl || ''
+    },
+
+    streamRenderUrl() {
+      return this.streamUrl || ''
+    },
+
+    logoUrl() {
+      return this.payload.logoUrl || '/logo.png'
+    },
+
+    audioUrl() {
+      return this.payload.audioUrl || '/alert.mp3'
+    },
+
+    snapshotCacheUrl() {
+      return this.payload.snapshotUrl || ''
+    },
+
+    resetDisabled() {
+      return this.displayAlertCount === 0 && this.history.length === 0
+    },
+
+    streamState() {
+      if (this.streamError) {
+        return { kind: 'offline', label: 'HORS LIGNE', icon: '◌' }
+      }
+      if (!this.streamLoaded) {
+        return { kind: 'loading', label: 'RECONNEXION', icon: '…' }
+      }
+      return { kind: 'safe', label: 'EN LIGNE', icon: '●' }
+    },
+
+    statusMeta() {
+      const labels = this.labels.map((label) => String(label).toLowerCase())
+      if (this.streamError) {
+        return {
+          kind: 'offline',
+          label: 'Hors ligne',
+          icon: '◌',
+          title: 'Flux hors ligne',
+          supporting: 'Connexion au flux impossible pour le moment.'
+        }
+      }
+      if (!this.streamLoaded) {
+        return {
+          kind: 'loading',
+          label: 'Reconnexion',
+          icon: '…',
+          title: 'Reconnexion en cours',
+          supporting: 'Surveillance active, tentative de reconnexion en cours.'
+        }
+      }
+      if (labels.includes('fire')) {
+        return {
+          kind: 'danger',
+          label: 'Critique',
+          icon: '▲',
+          title: 'Alerte incendie',
+          supporting: this.payload.message || 'Présence de feu détectée. Intervention requise.'
+        }
+      }
+      if (labels.includes('smoke')) {
+        return {
+          kind: 'warning',
+          label: 'À surveiller',
+          icon: '!',
+          title: 'Suspicion de fumée',
+          supporting: this.payload.message || 'Présence de fumée détectée. Vérification recommandée.'
+        }
+      }
+      return {
+        kind: 'safe',
+        label: 'Normal',
+        icon: '✓',
+        title: 'Aucune alerte',
+        supporting: this.payload.message || 'Surveillance active'
+      }
+    },
+
+    severityMeta() {
+      const labels = this.labels.map((label) => String(label).toLowerCase())
+      if (this.streamError) {
+        return {
+          kind: 'offline',
+          icon: '◌',
+          label: 'Indisponible',
+          copy: 'Le niveau de risque ne peut pas être évalué sans flux caméra.'
+        }
+      }
+      if (!this.streamLoaded) {
+        return {
+          kind: 'loading',
+          icon: '…',
+          label: 'Reconnexion',
+          copy: 'Évaluation suspendue pendant la reconnexion du flux.'
+        }
+      }
+      if (labels.includes('fire')) {
+        return {
+          kind: 'danger',
+          icon: '▲',
+          label: 'Critique',
+          copy: 'Détection feu active. Escalade immédiate recommandée.'
+        }
+      }
+      if (labels.includes('smoke')) {
+        return {
+          kind: 'warning',
+          icon: '!',
+          label: 'Moyen',
+          copy: 'Suspicion de fumée détectée. Contrôle terrain recommandé.'
+        }
+      }
+      return {
+        kind: 'safe',
+        icon: '✓',
+        label: 'Faible',
+        copy: 'Aucune anomalie détectée sur le flux caméra.'
+      }
+    },
+
+    lastRetryText() {
+      if (!this.lastRetryAt) return 'Aucun essai manuel'
+      return this.lastRetryAt.toLocaleTimeString('fr-FR', {
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit'
+      })
+    }
+  },
+
+  methods: {
+    readStoredSettings() {
+      try {
+        const raw = window.localStorage.getItem('elfouladh-dashboard-settings')
+        if (!raw) return {}
+        const parsed = JSON.parse(raw)
+        return parsed && typeof parsed === 'object' ? parsed : {}
+      } catch (error) {
+        return {}
+      }
+    },
+
+    sanitizeUserSettings(settings) {
+      const clean = {}
+      const keys = ['companyName', 'cameraLabel', 'source', 'streamUrl', 'snapshotUrl', 'logoUrl', 'audioUrl']
+      keys.forEach((key) => {
+        const value = String(settings?.[key] ?? '').trim()
+        if (value) clean[key] = value
+      })
+      return clean
+    },
+
+    persistUserSettings(settings) {
+      try {
+        const clean = this.sanitizeUserSettings(settings)
+        if (Object.keys(clean).length === 0) {
+          window.localStorage.removeItem('elfouladh-dashboard-settings')
+        } else {
+          window.localStorage.setItem('elfouladh-dashboard-settings', JSON.stringify(clean))
+        }
+        return true
+      } catch (error) {
+        return false
+      }
+    },
+
+    initializeUserSettings() {
+      this.userSettings = this.readStoredSettings()
+    },
+
+    openSettingsDialog() {
+      this.settingsOpen = true
+      this.settingsUnlocked = false
+      this.settingsPin = ''
+      this.settingsError = ''
+      this.settingsDraft = {
+        companyName: this.userSettings.companyName || this.payload.companyName || '',
+        cameraLabel: this.userSettings.cameraLabel || this.payload.cameraLabel || '',
+        source: this.userSettings.source || this.payload.source || '',
+        streamUrl: this.userSettings.streamUrl || this.payload.streamUrl || '',
+        snapshotUrl: this.userSettings.snapshotUrl || this.payload.snapshotUrl || '',
+        logoUrl: this.userSettings.logoUrl || this.payload.logoUrl || '/logo.png',
+        audioUrl: this.userSettings.audioUrl || this.payload.audioUrl || '/alert.mp3'
+      }
+    },
+
+    closeSettingsDialog() {
+      this.settingsOpen = false
+      this.settingsUnlocked = false
+      this.settingsPin = ''
+      this.settingsError = ''
+    },
+
+    unlockSettings() {
+      if (String(this.settingsPin).trim() !== '0000') {
+        this.settingsError = 'PIN incorrect'
+        return
+      }
+      this.settingsUnlocked = true
+      this.settingsError = ''
+    },
+
+    triggerSettingsFilePicker(kind) {
+      const refName = kind === 'audio' ? 'audioFileInput' : 'logoFileInput'
+      const input = this.$refs[refName]
+      if (input && typeof input.click === 'function') {
+        input.click()
+      }
+    },
+
+    async handleSettingsFileUpload(event, kind) {
+      const input = event?.target
+      const file = input?.files?.[0]
+      if (!file) return
+
+      const isLogo = kind === 'logo'
+      const maxBytes = isLogo ? 1_500_000 : 3_000_000
+      if (file.size > maxBytes) {
+        this.settingsError = isLogo
+          ? 'Logo trop volumineux. Utilisez un fichier inférieur à 1.5 Mo.'
+          : 'Audio trop volumineux. Utilisez un fichier inférieur à 3 Mo.'
+        input.value = ''
+        return
+      }
+
+      const validType = isLogo
+        ? (!file.type || file.type.startsWith('image/'))
+        : (!file.type || file.type.startsWith('audio/'))
+      if (!validType) {
+        this.settingsError = isLogo
+          ? 'Sélectionnez un fichier image valide.'
+          : 'Sélectionnez un fichier audio valide.'
+        input.value = ''
+        return
+      }
+
+      try {
+        const dataUrl = await this.readFileAsDataUrl(file)
+        if (isLogo) {
+          this.settingsDraft.logoUrl = dataUrl
+          this.logoError = false
+        } else {
+          this.settingsDraft.audioUrl = dataUrl
+          const audio = this.$refs.alertAudio
+          if (audio && typeof audio.load === 'function') {
+            audio.load()
+          }
+        }
+        this.settingsError = ''
+      } catch (error) {
+        this.settingsError = 'Import impossible. Essayez un fichier plus léger.'
+      }
+
+      input.value = ''
+    },
+
+    clearSettingsAsset(kind) {
+      if (kind === 'logo') {
+        this.settingsDraft.logoUrl = ''
+        this.logoError = false
+      } else {
+        this.settingsDraft.audioUrl = ''
+        const audio = this.$refs.alertAudio
+        if (audio && typeof audio.load === 'function') {
+          audio.load()
+        }
+      }
+      this.settingsError = ''
+    },
+
+    describeSettingsAsset(kind) {
+      const value = kind === 'logo' ? this.settingsDraft.logoUrl : this.settingsDraft.audioUrl
+      if (!value) {
+        return kind === 'logo'
+          ? 'Logo par défaut du tableau de bord.'
+          : "Son d'alerte par défaut du tableau de bord."
+      }
+      if (String(value).startsWith('data:')) {
+        return kind === 'logo'
+          ? 'Fichier image importé dans ce navigateur.'
+          : 'Fichier audio importé dans ce navigateur.'
+      }
+      return 'URL personnalisée active.'
+    },
+
+    readFileAsDataUrl(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result || ''))
+        reader.onerror = () => reject(new Error('read_error'))
+        reader.readAsDataURL(file)
+      })
+    },
+
+    saveSettings() {
+      const previousStreamUrl = this.payload.streamUrl
+      const clean = this.sanitizeUserSettings(this.settingsDraft)
+      const saved = this.persistUserSettings(clean)
+      if (!saved) {
+        this.settingsError = 'Enregistrement impossible. Réduisez la taille du logo ou du son.'
+        return
+      }
+
+      this.userSettings = clean
+      this.logoError = false
+      this.settingsError = ''
+      if ((clean.streamUrl || '') !== (previousStreamUrl || '')) {
+        this.streamError = false
+        this.streamLoaded = false
+        this.streamRefreshKey += 1
+      }
+      const audio = this.$refs.alertAudio
+      if (audio && typeof audio.load === 'function') {
+        audio.load()
+      }
+      this.closeSettingsDialog()
+    },
+
+    resetUserSettings() {
+      this.userSettings = {}
+      this.persistUserSettings({})
+      this.settingsDraft = {
+        companyName: this.payload.companyName || 'ELFOULADH',
+        cameraLabel: this.payload.cameraLabel || 'Zone de surveillance · Caméra 01',
+        source: this.payload.source || 'Python YOLO',
+        streamUrl: this.msg?.payload?.streamUrl || 'http://127.0.0.1:8081/stream',
+        snapshotUrl: this.msg?.payload?.snapshotUrl || '',
+        logoUrl: '/logo.png',
+        audioUrl: '/alert.mp3'
+      }
+      this.settingsError = ''
+      this.logoError = false
+      this.streamError = false
+      this.streamLoaded = false
+      this.streamRefreshKey += 1
+    },
+
+    readStoredTheme() {
+      try {
+        const value = window.localStorage.getItem('elfouladh-dashboard-theme')
+        return value === 'light' || value === 'dark' ? value : null
+      } catch (error) {
+        return null
+      }
+    },
+
+    persistThemeMode(mode) {
+      try {
+        window.localStorage.setItem('elfouladh-dashboard-theme', mode)
+      } catch (error) {
+      }
+    },
+
+    resolveSystemTheme() {
+      try {
+        return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+          ? 'dark'
+          : 'light'
+      } catch (error) {
+        return 'dark'
+      }
+    },
+
+    applyTheme(mode) {
+      const resolvedTheme = mode === 'light' || mode === 'dark' ? mode : this.resolveSystemTheme()
+      this.activeTheme = resolvedTheme
+      const palette = resolvedTheme === 'light'
+        ? { bg: '#F3F6FB', elevated: '#EAF0F7', text: '#0F172A' }
+        : { bg: '#0B0F14', elevated: '#0F141D', text: '#E5E7EB' }
+      const targets = [
+        document.documentElement,
+        document.body,
+        document.getElementById('app'),
+        document.querySelector('.v-application'),
+        document.querySelector('.v-application__wrap'),
+        document.querySelector('.v-main'),
+        document.querySelector('.v-main__wrap'),
+        document.querySelector('.ff-app'),
+        document.querySelector('.ff-page-container'),
+        document.querySelector('.ff-dashboard-page'),
+        document.querySelector('.nr-dashboard-ui'),
+        document.querySelector('.nrdb-layout'),
+        document.querySelector('.nrdb-page'),
+        document.querySelector('.nrdb-ui-group'),
+        document.querySelector('.nrdb-ui-card'),
+        document.querySelector('.nrdb-group')
+      ]
+      targets.forEach((target) => {
+        if (!target) return
+        target.setAttribute('data-dashboard-theme', resolvedTheme)
+        target.style.colorScheme = resolvedTheme
+        target.style.backgroundColor = palette.bg
+        target.style.backgroundImage = `linear-gradient(180deg, ${palette.bg} 0%, ${palette.elevated} 100%)`
+        target.style.color = palette.text
+        target.style.boxShadow = 'none'
+      })
+      document.querySelectorAll('.ff-page-container, .ff-dashboard-page, .nr-dashboard-ui, .nrdb-layout, .nrdb-page, .nrdb-ui-group, .nrdb-ui-card, .nrdb-group').forEach((target) => {
+        target.setAttribute('data-dashboard-theme', resolvedTheme)
+        target.style.backgroundColor = palette.bg
+        target.style.backgroundImage = `linear-gradient(180deg, ${palette.bg} 0%, ${palette.elevated} 100%)`
+        target.style.color = palette.text
+        target.style.margin = '0'
+        target.style.padding = '0'
+        target.style.boxShadow = 'none'
+        target.style.border = '0'
+      })
+    },
+
+    initializeTheme() {
+      const bootTheme = document.documentElement.getAttribute('data-dashboard-theme')
+      const storedTheme = this.readStoredTheme()
+      const initialTheme = storedTheme || (bootTheme === 'light' || bootTheme === 'dark' ? bootTheme : 'dark')
+      this.themeMode = initialTheme
+      this.applyTheme(initialTheme)
+      if (!window.matchMedia) return
+      this.themeMediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+      this.themeMediaHandler = () => {
+        const persistedTheme = this.readStoredTheme()
+        if (!persistedTheme) {
+          const runtimeTheme = this.resolveSystemTheme()
+          this.themeMode = runtimeTheme
+          this.applyTheme(runtimeTheme)
+        }
+      }
+      if (typeof this.themeMediaQuery.addEventListener === 'function') {
+        this.themeMediaQuery.addEventListener('change', this.themeMediaHandler)
+      } else if (typeof this.themeMediaQuery.addListener === 'function') {
+        this.themeMediaQuery.addListener(this.themeMediaHandler)
+      }
+    },
+
+    setThemeMode(mode) {
+      if (mode !== 'light' && mode !== 'dark') return
+      this.themeMode = mode
+      this.persistThemeMode(mode)
+      this.applyTheme(mode)
+    },
+
+    resetHistory() {
+      if (this.resetDisabled) return
+      this.localHistory = []
+      this.localAlertCount = 0
+      this.localSnapshotUrl = ''
+      this.lastDate = ''
+      this.lastTime = ''
+      this.localHasSnapshot = false
+      
+      this.send({ topic: 'dashboard/reset-history', payload: { action: 'reset_history' } })
+    },
+
+    getDashboardRootElement() {
+      const root = this.$refs.dashboardRoot
+      return root && (root.$el || root)
+    },
+
+    getFullscreenElement() {
+      return document.fullscreenElement || document.webkitFullscreenElement || null
+    },
+
+    requestElementFullscreen(element) {
+      const fn = element.requestFullscreen || element.webkitRequestFullscreen
+      if (!fn) return Promise.resolve()
+      const result = fn.call(element)
+      return result && typeof result.then === 'function' ? result : Promise.resolve()
+    },
+
+    exitAnyFullscreen() {
+      const fn = document.exitFullscreen || document.webkitExitFullscreen
+      if (!fn) return Promise.resolve()
+      const result = fn.call(document)
+      return result && typeof result.then === 'function' ? result : Promise.resolve()
+    },
+
+    syncDashboardFullscreenState() {
+      const root = this.getDashboardRootElement()
+      this.dashboardFullscreenActive = !!root && this.getFullscreenElement() === root
+    },
+
+    async toggleDashboardFullscreen() {
+      const root = this.getDashboardRootElement()
+      if (!root) return
+      try {
+        if (this.getFullscreenElement() === root) {
+          await this.exitAnyFullscreen()
+        } else {
+          if (this.getFullscreenElement()) {
+            await this.exitAnyFullscreen()
+          }
+          await this.requestElementFullscreen(root)
+        }
+      } catch (error) {
+      } finally {
+        this.syncDashboardFullscreenState()
+      }
+    },
+
+    retryStream() {
+      this.lastRetryAt = new Date()
+      this.streamError = false
+      this.streamLoaded = false
+      this.streamRefreshKey += 1
+    },
+
+    openStreamSettings() {
+      if (!this.streamUrl) return
+      window.open(this.streamUrl, '_blank', 'noopener,noreferrer')
+    },
+
+    handleStreamLoad() {
+      this.streamError = false
+      this.streamLoaded = true
+    },
+
+    handleStreamError() {
+      this.streamError = true
+      this.streamLoaded = false
+    },
+
+    chipVariant(label) {
+      const value = String(label || '').toLowerCase().trim()
+      if (value.includes('fire') || value.includes('incendie')) return 'danger'
+      if (value.includes('smoke') || value.includes('fumee') || value.includes('fumée')) return 'warning'
+      return 'info'
+    },
+
+    historyStatusClass(item) {
+      const level = String(item?.niveau || '').toLowerCase()
+      if (level.includes('incendie') || level.includes('alerte')) return 'danger'
+      if (level.includes('fumee') || level.includes('fumée')) return 'warning'
+      return 'safe'
+    },
+
+    historyStatusIcon(item) {
+      const level = String(item?.niveau || '').toLowerCase()
+      if (level.includes('incendie') || level.includes('alerte')) return '▲'
+      if (level.includes('fumee') || level.includes('fumée')) return '!'
+      return '✓'
+    },
+
+    historyLabels(item) {
+      if (!item?.labels || item.labels === '-') return ['Aucune']
+      return String(item.labels).split(',').map((value) => value.trim()).filter(Boolean)
+    },
+
+    playAlarmFallback() {
+      try {
+        const AudioContextRef = window.AudioContext || window.webkitAudioContext
+        if (!AudioContextRef) return
+        if (!this.audioContext) {
+          this.audioContext = new AudioContextRef()
+        }
+        const ctx = this.audioContext
+        if (ctx.state === 'suspended') {
+          ctx.resume().catch(() => {})
+        }
+        const tones = [
+          [0.00, 880, 0.18],
+          [0.22, 740, 0.18]
+        ]
+        tones.forEach(([delay, frequency, duration]) => {
+          const oscillator = ctx.createOscillator()
+          const gain = ctx.createGain()
+          oscillator.type = 'sine'
+          oscillator.frequency.value = frequency
+          oscillator.connect(gain)
+          gain.connect(ctx.destination)
+          const startAt = ctx.currentTime + delay
+          gain.gain.setValueAtTime(0.0001, startAt)
+          gain.gain.exponentialRampToValueAtTime(0.15, startAt + 0.02)
+          gain.gain.exponentialRampToValueAtTime(0.0001, startAt + duration)
+          oscillator.start(startAt)
+          oscillator.stop(startAt + duration + 0.03)
+        })
+      } catch (error) {
+      }
+    },
+
+    playAlarm() {
+      const audio = this.$refs.alertAudio
+      if (!audio) {
+        this.playAlarmFallback()
+        return
+      }
+      audio.currentTime = 0
+      const promise = audio.play()
+      if (promise && typeof promise.then === 'function') {
+        promise.catch(() => {
+          this.playAlarmFallback()
+        })
+      }
+    }
+  },
+
+  watch: {
+    msg() {
+      this.streamError = false
+      this.localHistory = null
+      this.localAlertCount = null
+      this.localSnapshotUrl = null
+      this.localHasSnapshot = null
+
+      const nextAlertActive = this.payload.alertActive === true
+      if (this.initialized && !this.previousAlertActive && nextAlertActive) {
+        this.playAlarm()
+      }
+      this.previousAlertActive = nextAlertActive
+
+      const nextSnapshotSignature = JSON.stringify({
+        snapshotUrl: this.payload.snapshotUrl || '',
+        hasSnapshot: Boolean(this.payload.hasSnapshot),
+        snapshotVersion: this.payload.snapshotVersion ?? '',
+        alertState: this.payload.alertState || '',
+        labels: Array.isArray(this.payload.labels) ? this.payload.labels : [],
+        message: this.payload.message || '',
+        lastDate: this.payload.lastDate || '',
+        lastTime: this.payload.lastTime || '',
+        timestamp: this.payload.timestamp || ''
+      })
+
+      if (this.initialized && nextSnapshotSignature !== this.previousSnapshotSignature) {
+        this.snapshotRenderKey += 1
+      }
+
+      this.previousSnapshotSignature = nextSnapshotSignature
+      this.initialized = true
+    },
+
+    streamUrl(newUrl, oldUrl) {
+      if (newUrl !== oldUrl) {
+        this.streamLoaded = false
+        this.streamError = false
+        this.streamRefreshKey += 1
+      }
+    },
+
+    logoUrl(newUrl, oldUrl) {
+      if (newUrl !== oldUrl) {
+        this.logoError = false
+      }
+    },
+
+    audioUrl(newUrl, oldUrl) {
+      if (newUrl !== oldUrl) {
+        const audio = this.$refs.alertAudio
+        if (audio && typeof audio.load === 'function') {
+          audio.load()
+        }
+      }
+    }
+  }
+}
+</script>
+
+<style>
+  .control-shell {
+    width: 100%;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    box-sizing: border-box;
+    color: var(--text);
+    font-family: 'IBM Plex Sans', sans-serif;
+  }
+
+  .surface-card,
+  .command-chip,
+  .theme-toggle,
+  .theme-toggle-btn,
+  .action-btn,
+  .status-badge,
+  .alert-chip,
+  .table-alert-chip,
+  .table-status-pill,
+  .table-shell,
+  .empty-state,
+  .detail-row span,
+  .capture-thumb,
+  .video-inner-frame,
+  .inline-link {
+    transition: background-color 0.18s ease, border-color 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, opacity 0.18s ease, transform 0.18s ease;
+  }
+
+  .surface-card {
+    background: linear-gradient(180deg, var(--surface-grad-from) 0%, var(--surface-grad-to) 100%);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .command-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    padding: 16px 20px;
+    margin-bottom: 24px;
+    background: var(--shell-bg);
+    backdrop-filter: blur(14px);
+  }
+
+  .eyebrow,
+  .meta-label,
+  .chip-label {
+    margin: 0;
+    font-family: 'IBM Plex Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--text-soft);
+  }
+
+  .brand-cluster {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 56px;
+    height: 56px;
+    border-radius: 18px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-3) 100%);
+    display: grid;
+    place-items: center;
+    flex: 0 0 auto;
+    box-shadow: var(--shadow-soft);
+  }
+
+  .brand-logo {
+    display: block;
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+  }
+
+  .brand-fallback {
+    display: grid;
+    place-items: center;
+    width: 36px;
+    height: 36px;
+    border-radius: 12px;
+    background: var(--danger-bg);
+    color: var(--brand);
+    font-family: 'Sora', sans-serif;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .brand-copy {
+    min-width: 0;
+  }
+
+  .brand-copy h1,
+  .section-header h2,
+  .table-toolbar h2,
+  .compact-header h3 {
+    margin: 0;
+    font-family: 'Sora', sans-serif;
+    color: var(--text);
+  }
+
+  .brand-copy h1 {
+    font-size: clamp(30px, 3vw, 46px);
+    line-height: 1.02;
+  }
+
+  .subcopy {
+    margin: 6px 0 0;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .command-cluster {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .command-chip {
+    min-width: 148px;
+    padding: 10px 14px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+  }
+
+  .command-chip strong {
+    display: block;
+    margin-top: 4px;
+    font-family: 'Sora', sans-serif;
+    font-size: 20px;
+    color: var(--text);
+  }
+
+  .count-chip.idle {
+    opacity: 0.68;
+  }
+
+  .command-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface-3);
+  }
+
+  .theme-toggle-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    padding: 0 12px;
+    border: 1px solid transparent;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .theme-toggle-btn.active {
+    background: var(--surface);
+    border-color: var(--border);
+    color: var(--text);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .theme-toggle-btn svg,
+  .action-btn svg,
+  .empty-state-icon svg {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 auto;
+  }
+
+  .action-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: var(--surface-2);
+    color: var(--text);
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  .action-btn:hover:not(:disabled),
+  .theme-toggle-btn:hover,
+  .inline-link:hover {
+    transform: translateY(-1px);
+  }
+
+  .action-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .action-btn.primary {
+    background: var(--info-bg);
+    border-color: var(--info);
+    color: var(--text);
+  }
+
+  .action-btn.secondary,
+  .action-btn.ghost {
+    background: transparent;
+    border-color: var(--border);
+    color: var(--text-muted);
+  }
+
+  .action-btn.icon-only {
+    width: 40px;
+    min-width: 40px;
+    padding: 0;
+  }
+
+  .action-btn.icon-only.active {
+    background: var(--info-bg);
+    border-color: var(--info);
+    color: var(--info);
+  }
+
+  .action-btn:focus-visible,
+  .theme-toggle-btn:focus-visible,
+  .inline-link:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--focus-ring);
+  }
+
+  .btn-icon {
+    font-size: 15px;
+  }
+
+  .main-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.56fr) minmax(340px, 0.80fr);
+    gap: 24px;
+    align-items: start;
+  }
+
+  .video-card,
+  .history-card,
+  .stat-card {
+    padding: 20px;
+  }
+
+  .section-header,
+  .table-toolbar {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 12px;
+  }
+
+  .compact-header {
+    margin-bottom: 14px;
+  }
+
+  .helper-text {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .video-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .status-badge,
+  .table-status-pill,
+  .alert-chip,
+  .table-alert-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .status-badge.compact {
+    min-height: 32px;
+  }
+
+  .status-symbol {
+    font-size: 12px;
+    line-height: 1;
+  }
+
+  .status-badge.safe,
+  .table-status-pill.safe,
+  .alert-chip.safe {
+    background: var(--success-bg);
+    border-color: var(--success-border);
+    color: var(--success);
+  }
+
+  .status-badge.warning,
+  .table-status-pill.warning,
+  .alert-chip.warning {
+    background: var(--warning-bg);
+    border-color: var(--warning-border);
+    color: var(--warning);
+  }
+
+  .status-badge.danger,
+  .table-status-pill.danger,
+  .alert-chip.danger {
+    background: var(--danger-bg);
+    border-color: var(--danger-border);
+    color: var(--danger);
+  }
+
+  .status-badge.info,
+  .table-status-pill.info,
+  .alert-chip.info {
+    background: var(--info-bg);
+    border-color: var(--info-border);
+    color: var(--info);
+  }
+
+  .status-badge.offline,
+  .table-status-pill.offline,
+  .alert-chip.offline {
+    background: var(--offline-bg);
+    border-color: var(--offline-border);
+    color: var(--offline);
+  }
+
+  .status-badge.loading,
+  .table-status-pill.loading,
+  .alert-chip.loading {
+    background: var(--loading-bg);
+    border-color: var(--loading-border);
+    color: var(--info);
+  }
+
+  .video-shell {
+    margin-bottom: 16px;
+    flex: 1 1 auto;
+  }
+
+  .video-inner-frame {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    min-height: clamp(300px, 34vw, 560px);
+    overflow: hidden;
+    border-radius: 18px;
+    border: 1px solid var(--video-frame-border);
+    background: linear-gradient(180deg, var(--video-bg) 0%, var(--video-bg-2) 100%);
+    box-shadow: inset 0 0 0 1px var(--border);
+  }
+
+  .video-stream,
+  .empty-state {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  .video-stream {
+    display: block;
+    object-fit: cover;
+    object-position: center;
+    background: var(--video-bg);
+    opacity: 0;
+  }
+
+  .video-stream.ready {
+    opacity: 1;
+  }
+
+  .video-stream.hidden {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .empty-state {
+    display: grid;
+    place-items: center;
+    align-content: center;
+    gap: 12px;
+    padding: 32px;
+    text-align: center;
+  }
+
+  .empty-state h3 {
+    margin: 0;
+    font-family: 'Sora', sans-serif;
+    font-size: 22px;
+    color: var(--text);
+  }
+
+  .empty-state p {
+    margin: 0;
+    max-width: 540px;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+
+  .empty-state-help {
+    color: var(--text-soft) !important;
+  }
+
+  .loading-state,
+  .offline-state {
+    background: linear-gradient(180deg, var(--video-bg) 0%, var(--video-bg-2) 100%);
+  }
+
+  .empty-state-icon {
+    width: 56px;
+    height: 56px;
+    display: grid;
+    place-items: center;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--surface-3);
+    color: var(--text-muted);
+  }
+
+  .loading-spinner {
+    position: relative;
+  }
+
+  .loading-spinner::before,
+  .loading-spinner::after {
+    content: '';
+    position: absolute;
+    inset: 10px;
+    border-radius: 50%;
+    border: 2px solid transparent;
+  }
+
+  .loading-spinner::before {
+    border-top-color: var(--info);
+    border-right-color: var(--info);
+    animation: spin 1s linear infinite;
+  }
+
+  .loading-spinner::after {
+    border-bottom-color: var(--info-track);
+    border-left-color: var(--info-track);
+  }
+
+  @keyframes spin {
+    to {
+      transform: rotate(360deg);
+    }
+  }
+
+  .detail-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    width: 100%;
+    max-width: 860px;
+    margin-top: 4px;
+  }
+
+  .detail-row span {
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--surface-3);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+  }
+
+  .detail-row b {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--text-soft);
+    font-weight: 600;
+  }
+
+  .empty-state-actions {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .video-footer {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .meta-block {
+    min-width: 0;
+  }
+
+  .meta-value {
+    display: block;
+    margin-top: 6px;
+    font-size: 13px;
+    color: var(--text);
+  }
+
+  .meta-url {
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+  }
+
+  .sidebar-stack {
+    display: grid;
+    gap: 16px;
+    align-content: start;
+  }
+
+  .summary-card,
+  .severity-card,
+  .compact-stat-card,
+  .detection-card,
+  .capture-card {
+    background: linear-gradient(180deg, var(--surface-alt-grad-from) 0%, var(--surface-alt-grad-to) 100%);
+  }
+
+  .summary-card h2 {
+    font-size: 28px;
+    color: var(--text);
+  }
+
+  .summary-copy {
+    margin: 0;
+    font-size: 14px;
+    color: var(--text-muted);
+  }
+
+  .severity-row {
+    display: grid;
+    grid-template-columns: 52px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+
+  .severity-icon {
+    width: 52px;
+    height: 52px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    background: var(--ghost-bg);
+    border: 1px solid var(--border);
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .compact-value,
+  .severity-value {
+    display: block;
+    font-family: 'Sora', sans-serif;
+    color: var(--text);
+  }
+
+  .severity-value {
+    font-size: 26px;
+  }
+
+  .severity-copy {
+    margin: 6px 0 0;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .date-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .compact-stat-card {
+    padding: 16px;
+  }
+
+  .compact-value {
+    margin-top: 8px;
+    font-size: 20px;
+  }
+
+  .table-count {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    background: var(--ghost-bg);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    font-size: 11px;
+    font-weight: 700;
+  }
+
+  .alert-chip-row,
+  .table-chip-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .alert-chip.empty,
+  .table-alert-chip.empty {
+    background: var(--offline-bg);
+    border-color: var(--offline-border);
+    color: var(--text-muted);
+  }
+
+  .inline-link {
+    color: var(--info);
+    text-decoration: none;
+    font-size: 12px;
+    font-weight: 600;
+  }
+
+  .capture-body {
+    display: grid;
+    grid-template-columns: 120px minmax(0, 1fr);
+    gap: 12px;
+    align-items: center;
+  }
+
+  .capture-thumb {
+    width: 120px;
+    height: 84px;
+    border-radius: 12px;
+    object-fit: cover;
+    border: 1px solid var(--border);
+    background: var(--surface-3);
+  }
+
+  .capture-copy strong,
+  .table-empty-state strong,
+  .inline-empty-state strong {
+    display: block;
+    color: var(--text);
+  }
+
+  .capture-copy strong,
+  .inline-empty-state strong {
+    font-size: 14px;
+  }
+
+  .capture-copy p,
+  .inline-empty-state p,
+  .table-empty-state p {
+    margin: 6px 0 0;
+    color: var(--text-muted);
+    font-size: 13px;
+  }
+
+  .inline-empty-state {
+    position: static;
+    height: auto;
+    padding: 8px 0 0;
+    place-items: start;
+    text-align: left;
+    gap: 12px;
+    grid-template-columns: 48px minmax(0, 1fr);
+  }
+
+  .history-card {
+    margin-top: 24px;
+  }
+
+  .toolbar-side {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .table-shell {
+    overflow: hidden;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: var(--table-shell-bg);
+  }
+
+  .history-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .history-table th,
+  .history-table td {
+    padding: 14px 16px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    font-size: 13px;
+  }
+
+  .history-table th {
+    background: var(--table-head-bg);
+    color: var(--text-soft);
+    font-family: 'IBM Plex Mono', monospace;
+    text-transform: uppercase;
+    letter-spacing: 0.12em;
+    font-size: 10px;
+  }
+
+  .history-table tbody tr:hover {
+    background: var(--table-row-hover);
+  }
+
+  .history-table td {
+    color: var(--text-muted);
+  }
+
+  .history-table td:first-child,
+  .history-table td:nth-child(2) {
+    color: var(--text);
+  }
+
+  .table-empty-state {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 16px;
+    align-items: center;
+    min-height: 180px;
+    padding: 24px;
+    border: 1px dashed var(--border);
+    border-radius: 16px;
+    background: var(--surface-2);
+  }
+
+  .table-empty-state strong {
+    font-size: 16px;
+  }
+
+  .control-shell.fullscreen,
+  .control-shell:fullscreen,
+  .control-shell:-webkit-full-screen {
+    width: 100vw;
+    max-width: none;
+    min-height: 100vh;
+    margin: 0;
+    padding: 20px;
+    background: linear-gradient(180deg, var(--bg) 0%, var(--bg-elevated) 100%);
+    overflow: auto;
+  }
+
+  .control-shell.fullscreen .video-shell,
+  .control-shell:fullscreen .video-shell,
+  .control-shell:-webkit-full-screen .video-shell {
+    flex: 1 1 auto;
+    min-height: 0;
+  }
+
+  .control-shell.fullscreen .video-inner-frame,
+  .control-shell:fullscreen .video-inner-frame,
+  .control-shell:-webkit-full-screen .video-inner-frame {
+    min-height: clamp(360px, 56vh, 760px);
+  }
+
+  .sr-only {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+  }
+
+  @media (max-width: 1320px) {
+    .main-layout {
+      grid-template-columns: 1fr;
+    }
+
+    .sidebar-stack {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .sidebar-stack> :first-child,
+    .sidebar-stack> :nth-child(2),
+    .sidebar-stack> :last-child {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 920px) {
+    .control-shell {
+      padding: 0;
+    }
+
+    .command-bar {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .command-cluster {
+      justify-content: flex-start;
+    }
+
+    .date-row,
+    .sidebar-stack,
+    .detail-row,
+    .video-footer,
+    .capture-body,
+    .table-empty-state {
+      grid-template-columns: 1fr;
+    }
+
+    .video-inner-frame {
+      min-height: 260px;
+    }
+  }
+
+  .compact-dashboard {
+    width: 100%;
+    max-width: none;
+    padding: 0;
+  }
+
+  .utility-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+    padding: 12px 14px 10px;
+  }
+
+  .utility-left,
+  .utility-meta,
+  .toolbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  .utility-left {
+    gap: 14px;
+  }
+
+  .brand-lockup {
+    width: 58px;
+    height: 58px;
+    display: grid;
+    place-items: center;
+    padding: 8px;
+    border-radius: 16px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+    overflow: hidden;
+    flex: 0 0 auto;
+  }
+
+  .brand-logo {
+    width: 100%;
+    height: 100%;
+    display: block;
+    object-fit: contain;
+  }
+
+  .brand-mark {
+    font-family: 'Sora', sans-serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--brand);
+  }
+
+  .utility-chip {
+    min-width: 128px;
+    padding: 10px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface) 100%);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .utility-chip strong {
+    display: block;
+    margin-top: 4px;
+    font-family: 'Sora', sans-serif;
+    font-size: 18px;
+    color: var(--text);
+  }
+
+  .utility-chip.idle {
+    opacity: 0.7;
+  }
+
+  .capture-layout {
+    grid-template-columns: minmax(0, 1.6fr) minmax(330px, 0.78fr);
+    gap: 14px;
+  }
+
+  .compact-dashboard .video-card,
+  .compact-dashboard .history-card,
+  .compact-dashboard .stat-card {
+    padding: 18px;
+  }
+
+  .compact-dashboard .section-header,
+  .compact-dashboard .table-toolbar {
+    margin-bottom: 14px;
+  }
+
+  .compact-dashboard .video-inner-frame {
+    min-height: clamp(240px, 24vw, 360px);
+  }
+
+  .compact-dashboard .sidebar-stack {
+    gap: 14px;
+  }
+
+  .compact-dashboard .summary-card h2 {
+    font-size: 24px;
+  }
+
+  .compact-dashboard .severity-value {
+    font-size: 22px;
+  }
+
+  .compact-dashboard .empty-state h3 {
+    font-size: 20px;
+  }
+
+  .compact-dashboard .history-card {
+    margin-top: 18px;
+  }
+
+  .compact-dashboard .video-header-actions {
+    gap: 8px;
+  }
+
+  .compact-dashboard .theme-toggle-btn {
+    min-height: 34px;
+    padding: 0 10px;
+  }
+
+  .compact-dashboard .action-btn.secondary {
+    min-height: 38px;
+  }
+
+  .compact-dashboard.fullscreen {
+    width: 100%;
+    max-width: none;
+    min-height: 100vh;
+    padding: 0;
+    background: linear-gradient(180deg, var(--bg) 0%, var(--bg-elevated) 100%);
+  }
+
+  @media (max-width: 1080px) {
+    .utility-bar {
+      flex-direction: column;
+      align-items: stretch;
+    }
+
+    .utility-meta,
+    .toolbar-actions {
+      justify-content: space-between;
+    }
+
+    .capture-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 720px) {
+    .compact-dashboard {
+      padding: 0;
+    }
+
+    .utility-meta,
+    .toolbar-actions {
+      justify-content: flex-start;
+    }
+
+    .toolbar-actions .theme-toggle {
+      order: 4;
+      width: 100%;
+      justify-content: center;
+    }
+
+    .compact-dashboard .video-card,
+    .compact-dashboard .history-card,
+    .compact-dashboard .stat-card {
+      padding: 14px;
+    }
+
+    .compact-dashboard .video-inner-frame {
+      min-height: 280px;
+    }
+  }
+
+
+  .summary-card,
+  .severity-card,
+  .compact-stat-card,
+  .detection-card,
+  .capture-card,
+  .video-card,
+  .history-card {
+    border-color: var(--border);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .summary-card.safe,
+  .severity-card.safe {
+    box-shadow: 0 0 0 1px var(--success-border) inset, var(--shadow-soft);
+  }
+
+  .summary-card.warning,
+  .severity-card.warning {
+    box-shadow: 0 0 0 1px var(--warning-border) inset, var(--shadow-soft);
+  }
+
+  .summary-card.danger,
+  .severity-card.danger {
+    box-shadow: 0 0 0 1px var(--danger-border) inset, var(--shadow-soft);
+  }
+
+  .summary-card.offline,
+  .severity-card.offline,
+  .summary-card.loading,
+  .severity-card.loading {
+    box-shadow: 0 0 0 1px var(--offline-border) inset, var(--shadow-soft);
+  }
+
+  .theme-toggle-btn.active {
+    color: var(--text);
+    border-color: var(--border);
+  }
+
+
+  .control-shell.compact-dashboard {
+    background: linear-gradient(180deg, var(--surface) 0%, var(--bg-elevated) 100%);
+    border: none;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  html[data-dashboard-theme='light'] .control-shell.compact-dashboard,
+  body[data-dashboard-theme='light'] .control-shell.compact-dashboard,
+  .control-shell[data-theme='light'] {
+    box-shadow: none;
+  }
+
+  .surface-card {
+    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-3) 100%);
+    border: 1px solid var(--border);
+  }
+
+  .video-card,
+  .history-card,
+  .summary-card,
+  .severity-card,
+  .compact-stat-card,
+  .detection-card,
+  .capture-card {
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+    box-shadow: var(--shadow-soft);
+  }
+
+  .utility-chip,
+  .theme-toggle,
+  .action-btn,
+  .table-count,
+  .status-badge,
+  .alert-chip,
+  .table-alert-chip,
+  .table-status-pill {
+    box-shadow: none;
+  }
+
+  .utility-bar {
+    padding: 12px 14px 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  }
+
+  html[data-dashboard-theme='light'] .utility-bar,
+  body[data-dashboard-theme='light'] .utility-bar,
+  .control-shell[data-theme='light'] .utility-bar {
+    border-bottom-color: rgba(15, 23, 42, 0.08);
+  }
+
+  .utility-chip {
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  }
+
+  .theme-toggle {
+    background: var(--surface-2);
+  }
+
+  .theme-toggle-btn.active {
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+  }
+
+  .action-btn.icon-only,
+  .action-btn.secondary,
+  .action-btn.ghost {
+    background: var(--surface-2);
+    border-color: var(--border);
+    color: var(--text);
+  }
+
+  .action-btn.primary {
+    background: linear-gradient(180deg, var(--surface-2) 0%, var(--surface-3) 100%);
+    border-color: var(--info-border);
+    color: var(--text);
+  }
+
+
+  .settings-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1200;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(11, 15, 20, 0.54);
+    backdrop-filter: blur(6px);
+  }
+
+  .settings-modal {
+    width: min(100%, 760px);
+    padding: 20px;
+    border-radius: 20px;
+    background: linear-gradient(180deg, var(--surface) 0%, var(--surface-2) 100%);
+    border: 1px solid var(--border);
+    box-shadow: var(--shadow-card);
+  }
+
+  .settings-header-row {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 16px;
+  }
+
+  .settings-header-row h3 {
+    margin: 4px 0 0;
+    font-family: 'Sora', sans-serif;
+    font-size: 22px;
+    color: var(--text);
+  }
+
+  .settings-lock-panel,
+  .settings-form {
+    display: grid;
+    gap: 14px;
+  }
+
+  .settings-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+  }
+
+  .settings-field {
+    display: grid;
+    gap: 8px;
+  }
+
+  .settings-field-wide {
+    grid-column: 1 / -1;
+  }
+
+  .settings-upload-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .settings-file-input {
+    display: none;
+  }
+
+  .settings-upload-note {
+    margin: 0;
+    font-size: 12px;
+    color: var(--text-soft);
+  }
+
+  .settings-input {
+    width: 100%;
+    min-height: 46px;
+    padding: 0 14px;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    color: var(--text);
+    font: inherit;
+    outline: none;
+  }
+
+  .settings-input:focus {
+    border-color: var(--info);
+    box-shadow: 0 0 0 4px var(--focus-ring);
+  }
+
+  .settings-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .settings-error {
+    margin: 0;
+    color: var(--danger);
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  html[data-dashboard-theme='light'] .settings-backdrop,
+  body[data-dashboard-theme='light'] .settings-backdrop,
+  .control-shell[data-theme='light'] .settings-backdrop {
+    background: rgba(15, 23, 42, 0.18);
+  }
+
+  .video-inner-frame {
+    background: linear-gradient(180deg, #090D12 0%, #101722 100%);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+  }
+
+  html[data-dashboard-theme='light'] .video-inner-frame,
+  body[data-dashboard-theme='light'] .video-inner-frame,
+  .control-shell[data-theme='light'] .video-inner-frame {
+    background: linear-gradient(180deg, #DDE6F1 0%, #F3F6FB 100%);
+    border-color: rgba(15, 23, 42, 0.10);
+  }
+
+  .summary-card,
+  .severity-card,
+  .compact-stat-card,
+  .detection-card,
+  .capture-card {
+    border-radius: 18px;
+  }
+
+  .summary-card h2,
+  .severity-value,
+  .compact-value,
+  .section-header h2,
+  .section-header h3,
+  .table-toolbar h2 {
+    color: var(--text);
+  }
+
+  .summary-copy,
+  .severity-copy,
+  .helper-text,
+  .meta-url,
+  .capture-copy p,
+  .inline-empty-state p,
+  .table-empty-state p,
+  .history-table td {
+    color: var(--text-muted);
+  }
+
+  /* =======================================================
+(LIGHT & DARK)
+======================================================= */
+
+  .theme--dark.v-application,
+  .theme--dark.v-card,
+  .theme--dark .v-card,
+  .v-application.theme--dark,
+  .nrdb-ui-card,
+  .v-card,
+  .v-card-text,
+  .v-card__text,
+  .nrdb-page,
+  .nrdb-layout,
+  .nrdb-ui-group {
+    background: transparent !important;
+    background-color: transparent !important;
+    background-image: none !important;
+    box-shadow: none !important;
+    border: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  html[data-dashboard-theme='dark'] body,
+  html[data-dashboard-theme='dark'] #app,
+  html[data-dashboard-theme='dark'] .v-application,
+  html[data-dashboard-theme='dark'] .v-application__wrap {
+    background-color: #0B0F14 !important;
+  }
+
+  html[data-dashboard-theme='light'] body,
+  html[data-dashboard-theme='light'] #app,
+  html[data-dashboard-theme='light'] .v-application,
+  html[data-dashboard-theme='light'] .v-application__wrap {
+    background-color: #F3F6FB !important;
+  }
+
+  /* =======================================================
+FIX DÉBORDEMENT GLOBAL (CAMERA + ECRAN MOBILE)
+======================================================= */
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box !important;
+  }
+
+  html,
+  body,
+  .control-shell,
+  #app,
+  .v-application {
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+
+  .video-inner-frame,
+  .compact-dashboard .video-inner-frame {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+    aspect-ratio: 16 / 9;
+  }
+
+  .table-shell {
+    overflow-x: auto !important;
+    max-width: 100% !important;
+    display: block;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .history-table {
+    min-width: 450px;
+    width: 100%;
+  }
+
+  @media (max-width: 720px) {
+
+    .control-shell.compact-dashboard,
+    .control-shell {
+      padding: 10px !important;
+    }
+
+    .surface-card,
+    .video-card {
+      padding: 14px !important;
+      border-radius: 12px !important;
+      max-width: 100% !important;
+    }
+
+    .meta-url,
+    .detail-row span {
+      word-break: break-all !important;
+      white-space: normal !important;
+    }
+  }
+</style>

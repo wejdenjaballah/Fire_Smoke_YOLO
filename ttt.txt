@@ -1,0 +1,17 @@
+        <div class="labels-head">
+          <span class="stat-label">Derniere mise a jour</span>
+          <strong class="stat-value small">{{ payload.lastDate || '-' }}</strong>
+          <p class="stat-note">{{ payload.lastTime || '-' }}</p>
+        </div>
+
+
+
+
+        <div class="labels-block">
+
+          <div class="labels-head">
+            <span class="stat-label">Derniere mise a jour</span>
+          <strong class="stat-value small">{{ payload.lastDate || '-' }}</strong>
+          <p class="stat-note">{{ payload.lastTime || '-' }}</p>
+          </div>
+        </div>
